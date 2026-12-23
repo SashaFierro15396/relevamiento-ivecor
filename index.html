@@ -663,7 +663,7 @@ const A={
     PF=new File([p.output('blob')],fname()+'.pdf',{type:'application/pdf'});const c=!!navigator.canShare?.({files:[PF]});
     $('pe').textContent='Informe listo ('+(PF.size/1048576).toFixed(1).replace('.',',')+' MB).'+(PF.size>2e7?' Es pesado para un correo: compartilo por WhatsApp o Drive.':'');
     $('sh').innerHTML=(c?'<button class="pri" data-a="shr">Compartir por correo o WhatsApp</button>':'')+'<button data-a="dl">Descargar PDF</button>';
-    if(ENVIO_URL)enviar(PF).catch(e=>say('No se pudo guardar en el Drive: '+(e.message||e)));else $('dr').textContent='Todavía no se guarda en el Drive: falta conectarlo. Mandá el PDF a la oficina.'}catch(e){if($('pe'))$('pe').textContent='No se pudo generar el informe: '+(e.message||e)}finally{b.disabled=false}},
+    if(ENVIO_URL)enviar(PF).catch(e=>say('No se pudo guardar en el Drive: '+(e.message||e))).finally(()=>otro(rep));else $('dr').textContent='Todavía no se guarda en el Drive: falta conectarlo. Mandá el PDF a la oficina.'}catch(e){if($('pe'))$('pe').textContent='No se pudo generar el informe: '+(e.message||e)}finally{b.disabled=false}},
   async cp(d,b){try{await navigator.clipboard.writeText($('av'+d.v).textContent);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',2000)}catch(e){getSelection().selectAllChildren($('av'+d.v));b.textContent='Seleccionado: copialo'}},
   async shr(){try{await navigator.share({files:[PF],title:PF.name.replace('.pdf','')})}catch(e){if(e.name!='AbortError')$('pe').textContent='No se pudo compartir. Descargá el PDF y adjuntalo a mano.'}},
   async dl(){await deliver(PF.name,PF,'Informe descargado.')},
@@ -694,6 +694,8 @@ let PF=null;
 const envTxt=r=>!ENVIO_URL?'':Q[r.id]?'Pendiente de guardar en el Drive.':r.env?(r.env.upd==r.upd?'Guardado en el Drive el ':'Hay cambios sin guardar en el Drive. Última vez: ')+new Date(r.env.at).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short',hour12:false})+'.':'Todavía no se guardó en el Drive.';
 const say=t=>{if($('dr'))$('dr').textContent=t;if($('ev'))$('ev').textContent=envTxt(R)};
 const b64=b=>new Promise((ok,no)=>{const f=new FileReader;f.onload=()=>ok(f.result.slice(f.result.indexOf(',')+1));f.onerror=()=>no(f.error);f.readAsDataURL(b)});
+/* aparece cuando el informe ya quedó en cola: así no se pierde el envío al pasar a otro */
+const otro=r=>{if(r===R&&$('sh')&&!$('otro'))$('sh').insertAdjacentHTML('beforeend','<button data-a="neu" id="otro">Empezar otro relevamiento</button>')};
 async function enviar(pdf){
   if($('clv')){const v=$('clv').value.trim();if(!v){say('Para guardarlo en el Drive, escribí el código de envío y tocá de nuevo Generar. El PDF ya se puede compartir.');return}setCL(v)}
   if(busy){say('Se está guardando otro informe en el Drive. En unos segundos, tocá de nuevo Generar.');return}
@@ -703,7 +705,7 @@ async function enviar(pdf){
   Q[r.id]={id:r.id,upd,env:r.id+'-'+upd.toString(36),nombre:fname(),fin:g.fin,titulo:[g.rv||g.ot,g.loc||g.ruta].filter(Boolean).join(' - '),
     copia:word,informe:pdf,ok:[]};
   if(D)try{await tx('img','readwrite',s=>s.put(Q[r.id],'q:'+r.id))}catch(e){say('No hay espacio para dejarlo en espera: no cierres el formulario hasta que termine.')}
-  await procesar()}
+  otro(r);await procesar()}
 async function post(q,parte){const ctl=new AbortController,t=setTimeout(()=>ctl.abort(),300000);
   try{const f=await fetch(ENVIO_URL,{method:'POST',signal:ctl.signal,body:JSON.stringify({clave:CL,id:q.id,env:q.env,parte,nombre:q.nombre,titulo:q.titulo,datos:await b64(q[parte])})});
     return await f.json()}finally{clearTimeout(t)}}
